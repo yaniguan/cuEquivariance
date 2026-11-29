@@ -606,7 +606,12 @@ def test_end_to_end_md_energy_and_force_permutation_invariance_fp64():
     model_indexed = _MiniEquivariantMDPotential(
         num_species=num_species, cutoff=cutoff, linear_method="indexed_linear"
     )
-    model_indexed.load_state_dict(model_ref.state_dict())
+    ref_params = dict(model_ref.named_parameters())
+    idx_params = dict(model_indexed.named_parameters())
+    assert ref_params.keys() == idx_params.keys()
+    with torch.no_grad():
+        for name, p_dst in idx_params.items():
+            p_dst.copy_(ref_params[name])
 
     # 1. Evaluate E and conservative forces F = -dE/dR on un-reordered random graph
     pos_in_orig = pos_orig.detach().clone().requires_grad_(True)

@@ -267,6 +267,59 @@ def test_safe_uniform_1d_linear_and_nonlinear_higher_order_autograd(
         assert g2_u[1] is None and g2_r[1] is None
         for idx in (0, 2, 3):
             torch.testing.assert_close(g2_u[idx], g2_r[idx])
+
+        # 3. Linear polynomial preceded by a torch.library.custom_op with register_autograd
+        # (materializes None->zeros if unused input tensor was attached to 1st-backward graph,
+        # reproducing Inversion(layout=cue.mul_ir) with cuequivariance::segmented_transpose!)
+        if not hasattr(torch.ops, "_cueq_test") or not hasattr(
+            torch.ops._cueq_test, "perm_op"
+        ):
+
+            @torch.library.custom_op("_cueq_test::perm_op", mutates_args=())
+            def _perm_op(t: torch.Tensor) -> torch.Tensor:
+                return t.flip(-1)
+
+            @_perm_op.register_fake
+            def _(t: torch.Tensor) -> torch.Tensor:
+                return torch.empty_like(t)
+
+            def _perm_bwd(ctx, grad_out):
+                return torch.ops._cueq_test.perm_op(grad_out)
+
+            torch.library.register_autograd("_cueq_test::perm_op", _perm_bwd)
+
+        x_mul = torch.randn(
+            5, desc.inputs[0].dim, dtype=torch.float64, requires_grad=True
+        )
+        cot_mul = torch.randn(
+            5, desc.outputs[0].dim, dtype=torch.float64, requires_grad=True
+        )
+        y_mul_u = torch.ops._cueq_test.perm_op(
+            sp_u1d([torch.ops._cueq_test.perm_op(x_mul)], {}, {}, {})[0]
+        )
+        y_mul_r = torch.ops._cueq_test.perm_op(
+            sp_ref([torch.ops._cueq_test.perm_op(x_mul)], {}, {}, {})[0]
+        )
+        (gx_mul_u,) = torch.autograd.grad(
+            (y_mul_u * cot_mul).sum(), [x_mul], create_graph=True
+        )
+        (gx_mul_r,) = torch.autograd.grad(
+            (y_mul_r * cot_mul).sum(), [x_mul], create_graph=True
+        )
+        torch.testing.assert_close(gx_mul_u, gx_mul_r)
+        ggx_mul_u, ggcot_mul_u = torch.autograd.grad(
+            (gx_mul_u * v).sum(), [x_mul, cot_mul], allow_unused=True
+        )
+        ggx_mul_r, ggcot_mul_r = torch.autograd.grad(
+            (gx_mul_r * v).sum(), [x_mul, cot_mul], allow_unused=True
+        )
+        assert ggx_mul_u is None and ggx_mul_r is None
+        torch.testing.assert_close(ggcot_mul_u, ggcot_mul_r)
+
+        # 4. torch.compiler.is_compiling() bypasses Python autograd.Function for torch.export
+        monkeypatch.setattr(torch.compiler, "is_compiling", lambda: True)
+        [y_comp] = sp_u1d([x.detach()], {}, {}, {})
+        torch.testing.assert_close(y_comp, y_ref.detach())
     finally:
         monkeypatch.undo()
         importlib.reload(u1d_mod)
