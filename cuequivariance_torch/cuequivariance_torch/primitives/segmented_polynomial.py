@@ -350,18 +350,20 @@ class SegmentedPolynomial(nn.Module):
                 and not self.options.get("disable_cpu_fallback", False)
                 and len(inputs) > 0
                 and inputs[0].device == torch.device("cpu")
-                and self.method in ("fused_tp", "indexed_linear")
+                and self.method in ("uniform_1d", "fused_tp", "indexed_linear")
             ):
-                method_label = (
-                    "Fused TP" if self.method == "fused_tp" else "indexed_linear"
-                )
-                warnings.warn(
-                    f"{method_label} is not supported on CPU. Falling back to naive implementation."
-                )
+                if self.method != "uniform_1d":
+                    method_label = (
+                        "Fused TP" if self.method == "fused_tp" else "indexed_linear"
+                    )
+                    warnings.warn(
+                        f"{method_label} is not supported on CPU. Falling back to naive implementation."
+                    )
                 if not hasattr(self, "_cpu_fallback"):
                     fallback_math_dtype = (
                         None
-                        if self.method == "indexed_linear"
+                        if self.method in ("uniform_1d", "indexed_linear")
+                        and self._math_dtype_orig is None
                         else self._math_dtype_orig
                     )
                     object.__setattr__(
