@@ -63,6 +63,7 @@ try:
                 path_coefficients,
                 batch_size,
             ) = meta
+            ctx.set_materialize_grads(False)
             ctx.meta = meta
             ctx.save_for_backward(*tensors)
 
@@ -71,7 +72,9 @@ try:
             for op_i in range(num_operations):
                 n_op = num_operands[op_i]
                 if num_paths[op_i] > 0:
-                    written_outputs.add(operations[op_offset + n_op - 1])
+                    for buf_id in operations[op_offset : op_offset + n_op]:
+                        if num_inputs <= buf_id < num_inputs + num_outputs:
+                            written_outputs.add(buf_id)
                 op_offset += n_op
 
             if len(written_outputs) == 0:
@@ -185,7 +188,17 @@ try:
                 for ops_idx, op in enumerate(orig_ops):
                     if orig_num_paths[ops_idx] <= 0:
                         continue
-                    for op_idx, k in enumerate(op[:-1]):
+                    op_out_bufs = [
+                        b
+                        for b in op
+                        if orig_num_inputs <= b < orig_num_inputs + orig_num_outputs
+                    ]
+                    if (
+                        op_out_bufs
+                        and grad_outputs[op_out_bufs[0] - orig_num_inputs] is None
+                    ):
+                        continue
+                    for op_idx, k in enumerate(op):
                         if k == ng_idx:
                             bwd_op = list(op)
                             bwd_op[op_idx] = output_idx

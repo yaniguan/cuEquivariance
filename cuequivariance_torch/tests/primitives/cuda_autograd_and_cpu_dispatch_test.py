@@ -11,6 +11,7 @@
 
 from __future__ import annotations
 
+import importlib
 import sys
 import types
 
@@ -47,14 +48,14 @@ def test_transpose_segments_cpu_input_when_cuda_wrapped(monkeypatch) -> None:
     torch.testing.assert_close(out_cpu, expected, atol=0.0, rtol=0.0)
 
 
-def test_safe_uniform_1d_second_backward_unused_linear_input(monkeypatch) -> None:
-    """Verify linear polynomial y = A x returns None (not uninitialized NaN garbage) for d^2y/dx^2."""
-    import importlib
-
+def test_safe_uniform_1d_linear_and_nonlinear_higher_order_autograd(
+    monkeypatch,
+) -> None:
+    """Verify 1st, 2nd, and 3rd-order autograd on both linear (Inversion) and multilinear
+    (ChannelWiseTensorProduct) polynomials when unreferenced outputs would contain NaNs.
+    """
     import cuequivariance_torch.primitives.segmented_polynomial_uniform_1d as u1d_mod
 
-    # Build a mock cuequivariance.uniform_1d op that fills unreferenced outputs with NaNs
-    # just like torch.empty() on dirty GPU VRAM when 0 operations write to an output buffer!
     def mock_handle_batch_dim_auto(batch_size, batch_dim, tensors, index_tensors):
         bs = batch_size
         bd = list(batch_dim)
@@ -109,29 +110,43 @@ def test_safe_uniform_1d_second_backward_unused_linear_input(monkeypatch) -> Non
                 else operand_extent * buffer_num_segments[i]
             )
             dt = math_dtype if dtypes[i] == -1 else tensors[dtypes[i]].dtype
-            # Poison uninitialized buffer with NaNs to catch unreferenced output bugs!
+            # Poison uninitialized buffer with NaNs just like dirty GPU torch.empty()!
             outs.append(
                 torch.full((s0, s1), float("nan"), dtype=dt, device=tensors[0].device)
             )
 
         all_bufs = list(tensors[:num_inputs]) + outs
+        # Zero only output buffers that are actually targeted by >= 1 operation
+        zeroed_out_bufs = set()
         op_off = 0
         for op_i in range(num_operations):
             n_op = num_operands[op_i]
             buf_ids = operations[op_off : op_off + n_op]
             op_off += n_op
-            out_buf_id = buf_ids[-1]
+            out_slots = [
+                pos
+                for pos, b_id in enumerate(buf_ids)
+                if num_inputs <= b_id < num_inputs + num_outputs
+            ]
+            assert len(out_slots) == 1
+            out_pos = out_slots[0]
+            out_buf_id = buf_ids[out_pos]
             out_t = all_bufs[out_buf_id]
-            out_t.zero_()
+            if out_buf_id not in zeroed_out_bufs:
+                out_t.zero_()
+                zeroed_out_bufs.add(out_buf_id)
+
             p_start = path_indices_start[op_i]
             c_start = path_coefficients_start[op_i]
             for p_k in range(num_paths[op_i]):
                 segs = path_indices[p_start + p_k * n_op : p_start + (p_k + 1) * n_op]
                 coeff = path_coefficients[c_start + p_k]
                 prod = None
-                for in_pos in range(n_op - 1):
-                    b_id = buf_ids[in_pos]
-                    seg_i = segs[in_pos]
+                for pos in range(n_op):
+                    if pos == out_pos:
+                        continue
+                    b_id = buf_ids[pos]
+                    seg_i = segs[pos]
                     t_in = all_bufs[b_id]
                     sl = (
                         t_in[:, seg_i : seg_i + 1]
@@ -141,13 +156,18 @@ def test_safe_uniform_1d_second_backward_unused_linear_input(monkeypatch) -> Non
                         ]
                     )
                     prod = sl if prod is None else prod * sl
-                out_seg = segs[-1]
+                out_seg = segs[out_pos]
+                term = coeff * prod
+                if bd[out_buf_id] == 0 and term.shape[0] > 1:
+                    term = term.sum(dim=0, keepdim=True)
                 if buffer_dim[out_buf_id] == 0:
-                    out_t[:, out_seg : out_seg + 1] += coeff * prod
+                    if term.shape[1] > 1:
+                        term = term.sum(dim=-1, keepdim=True)
+                    out_t[:, out_seg : out_seg + 1] += term
                 else:
                     out_t[
                         :, out_seg * operand_extent : (out_seg + 1) * operand_extent
-                    ] += coeff * prod
+                    ] += term
         return outs
 
     fake_ops_ns = types.SimpleNamespace(uniform_1d=mock_raw_uniform_1d)
@@ -165,6 +185,7 @@ def test_safe_uniform_1d_second_backward_unused_linear_input(monkeypatch) -> Non
 
     importlib.reload(u1d_mod)
     try:
+        # 1. Linear polynomial (Inversion): d^2(Ax)/dx^2 is unused -> None (not NaN!)
         desc = cue.descriptors.inversion(cue.Irreps("O3", "4x0e + 4x1o"))
         sp_u1d = u1d_mod.SegmentedPolynomialFromUniform1dJit(
             desc.polynomial, math_dtype=torch.float64
@@ -195,6 +216,57 @@ def test_safe_uniform_1d_second_backward_unused_linear_input(monkeypatch) -> Non
         )
         assert ggx_u1d is None and ggx_ref is None
         torch.testing.assert_close(ggcot_u1d, ggcot_ref)
+
+        # 2. Trilinear polynomial (ChannelWiseTP): verify exact 1st + 2nd backward on shared w & batched x1, x2
+        tp_desc = cue.descriptors.channelwise_tensor_product(
+            cue.Irreps("O3", "4x0e + 4x1o"),
+            cue.Irreps("O3", "0e + 1o"),
+            cue.Irreps("O3", "4x0e + 4x1o"),
+        )
+        tp_u1d = u1d_mod.SegmentedPolynomialFromUniform1dJit(
+            tp_desc.polynomial, math_dtype=torch.float64
+        )
+        tp_ref = cuet.primitives.segmented_polynomial_naive.SegmentedPolynomialNaive(
+            tp_desc.polynomial, math_dtype=torch.float64
+        )
+        w = torch.randn(
+            1, tp_desc.inputs[0].dim, dtype=torch.float64, requires_grad=True
+        )
+        x1 = torch.randn(
+            4, tp_desc.inputs[1].dim, dtype=torch.float64, requires_grad=True
+        )
+        x2 = torch.randn(
+            4, tp_desc.inputs[2].dim, dtype=torch.float64, requires_grad=True
+        )
+        dy = torch.randn(
+            4, tp_desc.outputs[0].dim, dtype=torch.float64, requires_grad=True
+        )
+
+        [out_u] = tp_u1d([w, x1, x2], {}, {}, {})
+        [out_r] = tp_ref([w, x1, x2], {}, {}, {})
+        torch.testing.assert_close(out_u, out_r)
+
+        gw_u, gx1_u, gx2_u = torch.autograd.grad(
+            (out_u * dy).sum(), [w, x1, x2], create_graph=True
+        )
+        gw_r, gx1_r, gx2_r = torch.autograd.grad(
+            (out_r * dy).sum(), [w, x1, x2], create_graph=True
+        )
+        torch.testing.assert_close(gw_u, gw_r)
+        torch.testing.assert_close(gx1_u, gx1_r)
+        torch.testing.assert_close(gx2_u, gx2_r)
+
+        # Force-QAT style 2nd derivative: differentiate gx1 (which depends on w, x2, dy — NOT x1!) wrt [w, x1, x2, dy]
+        v1 = torch.randn_like(gx1_u)
+        g2_u = torch.autograd.grad(
+            (gx1_u * v1).sum(), [w, x1, x2, dy], allow_unused=True
+        )
+        g2_r = torch.autograd.grad(
+            (gx1_r * v1).sum(), [w, x1, x2, dy], allow_unused=True
+        )
+        assert g2_u[1] is None and g2_r[1] is None
+        for idx in (0, 2, 3):
+            torch.testing.assert_close(g2_u[idx], g2_r[idx])
     finally:
         monkeypatch.undo()
         importlib.reload(u1d_mod)
