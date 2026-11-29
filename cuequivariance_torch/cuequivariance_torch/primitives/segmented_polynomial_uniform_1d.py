@@ -273,9 +273,24 @@ try:
                         torch.zeros((s0, s1), dtype=dt, device=orig_tensors[0].device)
                     )
 
+            used_orig_inputs = {
+                b for op in bwd_ops for b in op if 0 <= b < orig_num_inputs
+            }
+            used_grad_outputs = {
+                b - orig_num_inputs
+                for op in bwd_ops
+                for b in op
+                if orig_num_inputs <= b < orig_num_inputs + orig_num_outputs
+            }
             bwd_tensors = (
-                list(orig_tensors[:orig_num_inputs])
-                + grad_list_clean
+                [
+                    t if idx in used_orig_inputs else t.detach()
+                    for idx, t in enumerate(orig_tensors[:orig_num_inputs])
+                ]
+                + [
+                    g if out_k in used_grad_outputs else g.detach()
+                    for out_k, g in enumerate(grad_list_clean)
+                ]
                 + list(orig_tensors[orig_num_inputs:])
             )
             bwd_meta = (
@@ -329,7 +344,11 @@ try:
         batch_size: int,
         tensors: List[torch.Tensor],
     ) -> List[torch.Tensor]:
-        if torch.jit.is_tracing() or torch.onnx.is_in_onnx_export():
+        if (
+            torch.jit.is_tracing()
+            or torch.onnx.is_in_onnx_export()
+            or torch.compiler.is_compiling()
+        ):
             return torch.ops.cuequivariance.uniform_1d(
                 name,
                 math_dtype,
