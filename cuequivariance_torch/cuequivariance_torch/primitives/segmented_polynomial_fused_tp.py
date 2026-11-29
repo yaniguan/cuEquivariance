@@ -168,17 +168,20 @@ class SegmentedPolynomialFusedTP(nn.Module):
 
     def __reduce__(self):
         from cuequivariance_torch.primitives.segmented_polynomial import (
-            SegmentedPolynomial,
+            _reconstruct_segmented_polynomial,
         )
 
+        dev = next((b.device for b in self.buffers()), None)
         return (
-            SegmentedPolynomial,
+            _reconstruct_segmented_polynomial,
             (
                 self._polynomial_orig,
                 "fused_tp",
                 self.math_dtype,
                 self._output_dtype_map_orig,
                 self.name,
+                None,
+                dev,
             ),
         )
 
