@@ -93,6 +93,7 @@ class TransposeSegments(torch.nn.Module):
         self.f = None
 
         if info is not None:
+            fallback = _transpose_segments_fx(segments).to(device=device)
             if use_fallback is False or use_fallback is None:
                 try:
                     import cuequivariance_ops_torch  # noqa: F401
@@ -100,10 +101,10 @@ class TransposeSegments(torch.nn.Module):
                     pass
                 else:
                     if torch.cuda.is_available():
-                        self.f = _transpose(info).to(device=device)
+                        self.f = _transpose(info, fallback).to(device=device)
 
             if self.f is None:
-                self.f = _transpose_segments_fx(segments).to(device=device)
+                self.f = fallback
         else:
             self.f = torch.nn.Identity()
 
@@ -175,9 +176,28 @@ except ImportError:
 
 
 class _transpose(torch.nn.Module):
-    def __init__(self, info: torch.IntTensor):
+    def __init__(self, info: torch.IntTensor, fallback: torch.nn.Module):
         super().__init__()
         self.register_buffer("_info", info, persistent=False)
+        self.fallback = fallback
+
+    @torch.jit.unused
+    def _run_cpu_fallback(self, x: torch.Tensor) -> torch.Tensor:
+        return self.fallback(x)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        return segmented_transpose(x, self._info, True)
+        if x.numel() == 0:
+            return x.clone()
+        if not torch.jit.is_scripting() and not x.is_cuda:
+            return self._run_cpu_fallback(x)
+        info = (
+            self._info
+            if self._info.device == x.device
+            else self._info.to(device=x.device)
+        )
+        if x.ndim != 2:
+            orig_shape = x.shape
+            return segmented_transpose(
+                x.reshape(-1, orig_shape[-1]), info, True
+            ).reshape(orig_shape)
+        return segmented_transpose(x, info, True)
