@@ -13,6 +13,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 from .cartesian_tensor import CartesianToIrreps, IrrepsToCartesian
+from .electrostatics import (
+    COULOMB_KCAL_MOL_A_PER_E2,
+    DEBYE_IN_E_ANGSTROM,
+    ChargeEquilibrationElectrostatics,
+    compute_conservative_edge_forces_and_virial,
+    constrain_total_charge,
+    damped_coulomb_pair_energy,
+)
 from .fp8_equivariant import (
     EquivariantFP8Linear,
     irrep_fp8_dequantize,
@@ -65,4 +73,10 @@ __all__ = [
     "compute_forces_and_virial",
     "decompose_stress_irreps",
     "ConservativeVirialStress",
+    "COULOMB_KCAL_MOL_A_PER_E2",
+    "DEBYE_IN_E_ANGSTROM",
+    "constrain_total_charge",
+    "damped_coulomb_pair_energy",
+    "compute_conservative_edge_forces_and_virial",
+    "ChargeEquilibrationElectrostatics",
 ]

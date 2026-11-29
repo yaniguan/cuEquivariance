@@ -59,6 +59,14 @@ from .operations.virial import (
     decompose_stress_irreps,
     ConservativeVirialStress,
 )
+from .operations.electrostatics import (
+    COULOMB_KCAL_MOL_A_PER_E2,
+    DEBYE_IN_E_ANGSTROM,
+    constrain_total_charge,
+    damped_coulomb_pair_energy,
+    compute_conservative_edge_forces_and_virial,
+    ChargeEquilibrationElectrostatics,
+)
 from .layers.equivariant_norm import EquivariantRMSNorm, EquivariantLayerNorm
 from .primitives.triangle import (
     mask_to_kv_lengths,
@@ -148,6 +156,12 @@ __all__ = [
     "compute_forces_and_virial",
     "decompose_stress_irreps",
     "ConservativeVirialStress",
+    "COULOMB_KCAL_MOL_A_PER_E2",
+    "DEBYE_IN_E_ANGSTROM",
+    "constrain_total_charge",
+    "damped_coulomb_pair_energy",
+    "compute_conservative_edge_forces_and_virial",
+    "ChargeEquilibrationElectrostatics",
     "mask_to_kv_lengths",
     "triangle_attention",
     "triangle_multiplicative_update",
