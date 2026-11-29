@@ -42,6 +42,14 @@ from .operations.rotation import (
     Inversion,
 )
 from .operations.spherical_harmonics import SphericalHarmonics
+from .operations.electrostatics import (
+    COULOMB_KCAL_MOL_A_PER_E2,
+    DEBYE_IN_E_ANGSTROM,
+    constrain_total_charge,
+    damped_coulomb_pair_energy,
+    compute_conservative_edge_forces_and_virial,
+    ChargeEquilibrationElectrostatics,
+)
 from .primitives.triangle import (
     mask_to_kv_lengths,
     triangle_attention,
@@ -98,6 +106,12 @@ __all__ = [
     "vector_to_euler_angles",
     "Inversion",
     "SphericalHarmonics",
+    "COULOMB_KCAL_MOL_A_PER_E2",
+    "DEBYE_IN_E_ANGSTROM",
+    "constrain_total_charge",
+    "damped_coulomb_pair_energy",
+    "compute_conservative_edge_forces_and_virial",
+    "ChargeEquilibrationElectrostatics",
     "mask_to_kv_lengths",
     "triangle_attention",
     "triangle_multiplicative_update",
