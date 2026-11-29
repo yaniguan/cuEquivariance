@@ -271,11 +271,12 @@ class SegmentedPolynomialIndexedLinear(nn.Module):
 
     def __reduce__(self):
         from cuequivariance_torch.primitives.segmented_polynomial import (
-            SegmentedPolynomial,
+            _reconstruct_segmented_polynomial,
         )
 
+        dev = next((b.device for b in self.buffers()), None)
         return (
-            SegmentedPolynomial,
+            _reconstruct_segmented_polynomial,
             (
                 self._polynomial_orig,
                 "indexed_linear",
@@ -283,6 +284,7 @@ class SegmentedPolynomialIndexedLinear(nn.Module):
                 self._output_dtype_map_orig,
                 self.name,
                 self._options_orig,
+                dev,
             ),
         )
 

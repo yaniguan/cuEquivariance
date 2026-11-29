@@ -298,10 +298,26 @@ class SegmentedPolynomial(nn.Module):
         else:
             raise ValueError(f"Invalid method: {method}")
         self.method = method
+        self._tracked_device: Optional[torch.device] = None
+
+    def _apply(self, fn):
+        super()._apply(fn)
+        probe_dev = getattr(self, "_tracked_device", None) or torch.device("cpu")
+        try:
+            probe = fn(torch.empty(0, device=probe_dev))
+            if isinstance(probe, torch.Tensor):
+                self._tracked_device = probe.device
+        except Exception:
+            pass
+        return self
 
     def __reduce__(self):
+        dev = next(
+            (b.device for b in self.buffers()),
+            getattr(self, "_tracked_device", None),
+        )
         return (
-            SegmentedPolynomial,
+            _reconstruct_segmented_polynomial,
             (
                 self._polynomial_orig,
                 self.method,
@@ -309,6 +325,7 @@ class SegmentedPolynomial(nn.Module):
                 self._output_dtype_map_orig,
                 "segmented_polynomial",
                 self.options,
+                dev,
             ),
         )
 
@@ -834,3 +851,25 @@ class SegmentedPolynomial(nn.Module):
             )
 
         return outs_mb
+
+
+def _reconstruct_segmented_polynomial(
+    polynomial: cue.SegmentedPolynomial,
+    method: str,
+    math_dtype: str | torch.dtype | None = None,
+    output_dtype_map: List[int] | None = None,
+    name: str = "segmented_polynomial",
+    options: Optional[Dict[str, Any]] = None,
+    device: Optional[torch.device] = None,
+) -> SegmentedPolynomial:
+    mod = SegmentedPolynomial(
+        polynomial,
+        method,
+        math_dtype,
+        output_dtype_map,
+        name,
+        options,
+    )
+    if device is not None and device != torch.device("cpu"):
+        mod = mod.to(device=device)
+    return mod
