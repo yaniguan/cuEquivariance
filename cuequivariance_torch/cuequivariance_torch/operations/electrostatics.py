@@ -13,9 +13,9 @@ from typing import Optional, Sequence, Tuple
 import torch
 import torch.nn as nn
 from cuequivariance.group_theory.irreps_array.misc_ui import default_layout
-from cuequivariance_torch.operations.linear import Linear
 
 import cuequivariance as cue
+from cuequivariance_torch.operations.linear import Linear
 
 # Standard physical constants matching CODATA / BAMBOO / LAMMPS real units:
 # Coulomb constant k_e in (kcal/mol) * Angstrom / e^2
