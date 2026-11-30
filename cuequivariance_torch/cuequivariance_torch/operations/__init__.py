@@ -27,6 +27,18 @@ from .spherical_harmonics import SphericalHarmonics
 from .symmetric_contraction import SymmetricContraction
 from .tp_channel_wise import ChannelWiseTensorProduct
 from .tp_fully_connected import FullyConnectedTensorProduct
+from .fp8_equivariant import (
+    EquivariantFP8Linear,
+    irrep_fp8_dequantize,
+    irrep_fp8_quantize,
+    irrep_fp8_ste,
+)
+from .virial import (
+    ConservativeVirialStress,
+    apply_cell_strain,
+    compute_forces_and_virial,
+    decompose_stress_irreps,
+)
 
 __all__ = [
     "Gate",
@@ -42,4 +54,12 @@ __all__ = [
     "vector_to_euler_angles",
     "Inversion",
     "SphericalHarmonics",
+    "irrep_fp8_quantize",
+    "irrep_fp8_dequantize",
+    "irrep_fp8_ste",
+    "EquivariantFP8Linear",
+    "apply_cell_strain",
+    "compute_forces_and_virial",
+    "decompose_stress_irreps",
+    "ConservativeVirialStress",
 ]

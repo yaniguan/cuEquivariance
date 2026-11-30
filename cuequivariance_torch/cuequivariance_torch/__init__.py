@@ -56,6 +56,18 @@ from .primitives.triangle import (
     triangle_attention,
     triangle_multiplicative_update,
 )
+from .operations.fp8_equivariant import (
+    EquivariantFP8Linear,
+    irrep_fp8_dequantize,
+    irrep_fp8_quantize,
+    irrep_fp8_ste,
+)
+from .operations.virial import (
+    ConservativeVirialStress,
+    apply_cell_strain,
+    compute_forces_and_virial,
+    decompose_stress_irreps,
+)
 
 
 def onnx_custom_translation_table():
@@ -118,4 +130,12 @@ __all__ = [
     "operations",
     "onnx_custom_translation_table",
     "register_tensorrt_plugins",
+    "irrep_fp8_quantize",
+    "irrep_fp8_dequantize",
+    "irrep_fp8_ste",
+    "EquivariantFP8Linear",
+    "apply_cell_strain",
+    "compute_forces_and_virial",
+    "decompose_stress_irreps",
+    "ConservativeVirialStress",
 ]
