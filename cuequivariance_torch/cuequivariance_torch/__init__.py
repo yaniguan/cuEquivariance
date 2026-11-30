@@ -96,6 +96,10 @@ from .operations.electrostatics import (
     constrain_total_charge,
     damped_coulomb_pair_energy,
 )
+from .operations.cartesian_tensor import (
+    CartesianToIrreps,
+    IrrepsToCartesian,
+)
 
 
 def onnx_custom_translation_table():
@@ -186,4 +190,6 @@ __all__ = [
     "damped_coulomb_pair_energy",
     "compute_conservative_edge_forces_and_virial",
     "ChargeEquilibrationElectrostatics",
+    "CartesianToIrreps",
+    "IrrepsToCartesian",
 ]

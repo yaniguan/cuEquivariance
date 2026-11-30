@@ -39,6 +39,10 @@ from .virial import (
     compute_forces_and_virial,
     decompose_stress_irreps,
 )
+from .cartesian_tensor import (
+    CartesianToIrreps,
+    IrrepsToCartesian,
+)
 
 __all__ = [
     "Gate",
@@ -62,4 +66,6 @@ __all__ = [
     "compute_forces_and_virial",
     "decompose_stress_irreps",
     "ConservativeVirialStress",
+    "CartesianToIrreps",
+    "IrrepsToCartesian",
 ]
