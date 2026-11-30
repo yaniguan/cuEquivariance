@@ -23,21 +23,18 @@ __version__ = (
     importlib.resources.files(__package__).joinpath("VERSION").read_text().strip()
 )
 
-from cuequivariance_torch import graph_locality, layers, profiling
+from cuequivariance_torch import layers, operations
 
-from .graph_locality import (
-    GraphLocalityPermutation,
-    estimate_edge_bandwidth_metrics,
-    morton_code_3d,
-    reorder_graph_for_locality,
-    restore_edge_order,
-    restore_node_order,
-)
+from .layers.equivariant_norm import EquivariantLayerNorm, EquivariantRMSNorm
+from .operations.gate import Gate
 from .operations.linear import Linear
 from .operations.rotation import (
     Inversion,
     Rotation,
+    EdgeRotation,
     encode_rotation_angle,
+    encode_rotation_trig,
+    encode_edge_rotations,
     vector_to_euler_angles,
 )
 from .operations.spherical_harmonics import SphericalHarmonics
@@ -59,13 +56,37 @@ from .primitives.triangle import (
     triangle_attention,
     triangle_multiplicative_update,
 )
+from .operations.fp8_equivariant import (
+    EquivariantFP8Linear,
+    irrep_fp8_dequantize,
+    irrep_fp8_quantize,
+    irrep_fp8_ste,
+)
+from .operations.virial import (
+    ConservativeVirialStress,
+    apply_cell_strain,
+    compute_forces_and_virial,
+    decompose_stress_irreps,
+)
+from .graph_locality import (
+    GraphLocalityPermutation,
+    estimate_edge_bandwidth_metrics,
+    morton_code_3d,
+    reorder_graph_for_locality,
+    restore_edge_order,
+    restore_node_order,
+)
 from .profiling import (
-    GPU_SPECS,
     BenchmarkRooflineResult,
     GPUSpec,
+    GPU_SPECS,
     RooflineReport,
     analyze_roofline,
     benchmark_roofline,
+)
+from cuequivariance_torch import (
+    graph_locality,
+    profiling,
 )
 
 
@@ -110,16 +131,33 @@ __all__ = [
     "Linear",
     "SymmetricContraction",
     "Rotation",
+    "EdgeRotation",
     "encode_rotation_angle",
+    "encode_rotation_trig",
+    "encode_edge_rotations",
     "vector_to_euler_angles",
     "Inversion",
     "SphericalHarmonics",
+    "Gate",
+    "EquivariantRMSNorm",
+    "EquivariantLayerNorm",
     "mask_to_kv_lengths",
     "triangle_attention",
     "triangle_multiplicative_update",
     "attention_pair_bias",
     "TriMulPrecision",
     "layers",
+    "operations",
+    "onnx_custom_translation_table",
+    "register_tensorrt_plugins",
+    "irrep_fp8_quantize",
+    "irrep_fp8_dequantize",
+    "irrep_fp8_ste",
+    "EquivariantFP8Linear",
+    "apply_cell_strain",
+    "compute_forces_and_virial",
+    "decompose_stress_irreps",
+    "ConservativeVirialStress",
     "profiling",
     "graph_locality",
     "GPUSpec",
@@ -134,6 +172,4 @@ __all__ = [
     "restore_node_order",
     "restore_edge_order",
     "estimate_edge_bandwidth_metrics",
-    "onnx_custom_translation_table",
-    "register_tensorrt_plugins",
 ]
