@@ -50,6 +50,8 @@ class ChannelWiseTensorProduct(torch.nn.Module):
         use_fallback (bool, optional, deprecated): Whether to use a "fallback" implementation, now maps to method:
             If `True` the "naive" method is used.
             If `False` the "uniform_1d" method is used (make sure all segments have the same shape).
+        auto_uniform_segments (bool, optional): Whether to automatically split non-uniform 1D segments by their
+            greatest common divisor when cost-effective so the ``"uniform_1d"`` method can be used. Default is True.
 
     Note:
         In e3nn there was a irrep_normalization and path_normalization parameters.
@@ -73,6 +75,7 @@ class ChannelWiseTensorProduct(torch.nn.Module):
         math_dtype: Optional[str | torch.dtype] = None,
         use_fallback: Optional[bool] = None,
         method: Optional[str] = None,
+        auto_uniform_segments: bool = True,
     ):
         super().__init__()
         irreps_in1, irreps_in2 = default_irreps(irreps_in1, irreps_in2)
@@ -86,10 +89,20 @@ class ChannelWiseTensorProduct(torch.nn.Module):
             e.operands[-1].irreps,
         )
         assert descriptor.subscripts == "uv,iu,jv,kuv+ijk"
+        if auto_uniform_segments:
+            e = e.uniformize_segments()
         e2 = e.flatten_coefficient_modes().squeeze_modes()
         u1d_compatible = (
             e2.all_same_segment_shape()
-            and len(e2.polynomial.operations[0][1].subscripts.modes()) == 1
+            and len(e2.polynomial.operations[0][1].subscripts.modes()) <= 1
+            and len(
+                {
+                    o.segment_shape
+                    for o in e2.polynomial.operands
+                    if o.ndim == 1 and len(o.segments) > 0
+                }
+            )
+            <= 1
         )
 
         self.irreps_in1 = irreps_in1
@@ -192,6 +205,7 @@ class ChannelWiseTensorProduct(torch.nn.Module):
         indices_2: Optional[torch.Tensor] = None,
         indices_out: Optional[torch.Tensor] = None,
         size_out: Optional[int] = None,
+        mask: Optional[torch.Tensor] = None,
     ) -> torch.Tensor:
         """
         Perform the forward pass of the channel-wise tensor product operation.
@@ -206,6 +220,8 @@ class ChannelWiseTensorProduct(torch.nn.Module):
             indices_2 (torch.Tensor, optional): Indices to gather elements for the second operand.
             indices_out (torch.Tensor, optional): Indices to scatter elements for the output.
             size_out (int, optional): Batch dimension of the output. Needed if indices_out are provided.
+            mask (torch.Tensor, optional): Optional 1D boolean mask indicating valid edge/batch entries
+                for fixed-capacity execution.
 
         Returns:
             torch.Tensor:
@@ -234,7 +250,11 @@ class ChannelWiseTensorProduct(torch.nn.Module):
                     "size_out should be provided if indices_out is provided"
                 )
             else:
-                sizes_out = {0: torch.empty(size_out, 1).to(x1.device)}
+                sizes_out = {
+                    0: torch.empty((1, 1), device=x1.device, dtype=x1.dtype).expand(
+                        size_out, 1
+                    )
+                }
         else:
             sizes_out: Dict[int, torch.Tensor] = {}
 
@@ -249,10 +269,30 @@ class ChannelWiseTensorProduct(torch.nn.Module):
                     "Internal weights are not used, weight should not be None"
                 )
 
-        output = self.f(
-            [weight, x1, x2],
-            input_indices=indices_in,
-            output_shapes=sizes_out,
-            output_indices=dict_indices_out,
-        )
+        if (
+            x1.ndim == 1
+            and x2.ndim == 1
+            and len(indices_in) == 0
+            and len(dict_indices_out) == 0
+            and self.shared_weights
+            and weight.ndim == 2
+            and weight.shape[0] == 1
+        ):
+            weight = weight.squeeze(0)
+
+        if mask is None:
+            output = self.f(
+                [weight, x1, x2],
+                input_indices=indices_in,
+                output_shapes=sizes_out,
+                output_indices=dict_indices_out,
+            )
+        else:
+            output = self.f(
+                [weight, x1, x2],
+                input_indices=indices_in,
+                output_shapes=sizes_out,
+                output_indices=dict_indices_out,
+                mask=mask,
+            )
         return self.transpose_out(output[0])
