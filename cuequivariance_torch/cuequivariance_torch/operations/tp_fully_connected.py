@@ -90,6 +90,9 @@ class FullyConnectedTensorProduct(torch.nn.Module):
         self.irreps_in1 = irreps_in1
         self.irreps_in2 = irreps_in2
         self.irreps_out = irreps_out
+        self.dim_in1: int = irreps_in1.dim
+        self.dim_in2: int = irreps_in2.dim
+        self.dim_out: int = irreps_out.dim
 
         self.weight_numel = e.polynomial.operations[0][1].operands[0].size
 
@@ -172,6 +175,7 @@ class FullyConnectedTensorProduct(torch.nn.Module):
         indices_2: Optional[torch.Tensor] = None,
         indices_out: Optional[torch.Tensor] = None,
         size_out: Optional[int] = None,
+        mask: Optional[torch.Tensor] = None,
     ) -> torch.Tensor:
         """
         Perform the forward pass of the fully connected tensor product operation.
@@ -188,6 +192,8 @@ class FullyConnectedTensorProduct(torch.nn.Module):
             indices_2 (torch.Tensor, optional): 1D integer indices to gather elements from ``x2``.
             indices_out (torch.Tensor, optional): 1D integer indices to sum-scatter elements into the output.
             size_out (int, optional): First dimension size of the output. Required when ``indices_out`` is provided.
+            mask (torch.Tensor, optional): Optional 1D boolean mask indicating valid edge/batch entries
+                for fixed-capacity execution.
 
         Returns:
             torch.Tensor:
@@ -254,13 +260,13 @@ class FullyConnectedTensorProduct(torch.nn.Module):
                 raise ValueError(
                     f"Expected weight last dim {self.weight_numel}, got {weight_tensor.shape[-1]}"
                 )
-            if x1.shape[-1] != self.irreps_in1.dim:
+            if x1.shape[-1] != self.dim_in1:
                 raise ValueError(
-                    f"Expected x1 last dim {self.irreps_in1.dim}, got {x1.shape[-1]}"
+                    f"Expected x1 last dim {self.dim_in1}, got {x1.shape[-1]}"
                 )
-            if x2.shape[-1] != self.irreps_in2.dim:
+            if x2.shape[-1] != self.dim_in2:
                 raise ValueError(
-                    f"Expected x2 last dim {self.irreps_in2.dim}, got {x2.shape[-1]}"
+                    f"Expected x2 last dim {self.dim_in2}, got {x2.shape[-1]}"
                 )
             zero_anchor = (
                 (weight_tensor * weight_tensor).sum()
@@ -269,18 +275,38 @@ class FullyConnectedTensorProduct(torch.nn.Module):
             ) * 0.0
             return (
                 torch.zeros(
-                    (size_out, self.irreps_out.dim),
+                    (size_out, self.dim_out),
                     dtype=weight_tensor.dtype,
                     device=x1.device,
                 )
                 + zero_anchor
             )
 
-        output = self.f(
-            [weight_tensor, x1, x2],
-            input_indices=indices_in,
-            output_shapes=sizes_out,
-            output_indices=dict_indices_out,
-        )
+        if (
+            x1.ndim == 1
+            and x2.ndim == 1
+            and len(indices_in) == 0
+            and len(dict_indices_out) == 0
+            and self.shared_weights
+            and weight_tensor.ndim == 2
+            and weight_tensor.shape[0] == 1
+        ):
+            weight_tensor = weight_tensor.squeeze(0)
+
+        if mask is None:
+            output = self.f(
+                [weight_tensor, x1, x2],
+                input_indices=indices_in,
+                output_shapes=sizes_out,
+                output_indices=dict_indices_out,
+            )
+        else:
+            output = self.f(
+                [weight_tensor, x1, x2],
+                input_indices=indices_in,
+                output_shapes=sizes_out,
+                output_indices=dict_indices_out,
+                mask=mask,
+            )
 
         return self.transpose_out(output[0])
