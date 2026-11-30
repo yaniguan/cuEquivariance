@@ -31,7 +31,10 @@ from .operations.linear import Linear
 from .operations.rotation import (
     Inversion,
     Rotation,
+    EdgeRotation,
     encode_rotation_angle,
+    encode_rotation_trig,
+    encode_edge_rotations,
     vector_to_euler_angles,
 )
 from .operations.spherical_harmonics import SphericalHarmonics
@@ -96,7 +99,10 @@ __all__ = [
     "Linear",
     "SymmetricContraction",
     "Rotation",
+    "EdgeRotation",
     "encode_rotation_angle",
+    "encode_rotation_trig",
+    "encode_edge_rotations",
     "vector_to_euler_angles",
     "Inversion",
     "SphericalHarmonics",
