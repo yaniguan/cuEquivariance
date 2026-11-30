@@ -25,29 +25,22 @@ __version__ = (
 
 from cuequivariance_torch import layers, operations
 
-from .operations.fp8_equivariant import (
-    EquivariantFP8Linear,
-    irrep_fp8_dequantize,
-    irrep_fp8_quantize,
-    irrep_fp8_ste,
-)
+from .layers.equivariant_norm import EquivariantLayerNorm, EquivariantRMSNorm
+from .operations.gate import Gate
 from .operations.linear import Linear
 from .operations.rotation import (
     Inversion,
     Rotation,
+    EdgeRotation,
     encode_rotation_angle,
+    encode_rotation_trig,
+    encode_edge_rotations,
     vector_to_euler_angles,
 )
 from .operations.spherical_harmonics import SphericalHarmonics
 from .operations.symmetric_contraction import SymmetricContraction
 from .operations.tp_channel_wise import ChannelWiseTensorProduct
 from .operations.tp_fully_connected import FullyConnectedTensorProduct
-from .operations.virial import (
-    ConservativeVirialStress,
-    apply_cell_strain,
-    compute_forces_and_virial,
-    decompose_stress_irreps,
-)
 from .primitives.deprecated import (
     EquivariantTensorProduct,
     IWeightedSymmetricTensorProduct,
@@ -62,6 +55,18 @@ from .primitives.triangle import (
     mask_to_kv_lengths,
     triangle_attention,
     triangle_multiplicative_update,
+)
+from .operations.fp8_equivariant import (
+    EquivariantFP8Linear,
+    irrep_fp8_dequantize,
+    irrep_fp8_quantize,
+    irrep_fp8_ste,
+)
+from .operations.virial import (
+    ConservativeVirialStress,
+    apply_cell_strain,
+    compute_forces_and_virial,
+    decompose_stress_irreps,
 )
 
 
@@ -106,18 +111,16 @@ __all__ = [
     "Linear",
     "SymmetricContraction",
     "Rotation",
+    "EdgeRotation",
     "encode_rotation_angle",
+    "encode_rotation_trig",
+    "encode_edge_rotations",
     "vector_to_euler_angles",
     "Inversion",
     "SphericalHarmonics",
-    "irrep_fp8_quantize",
-    "irrep_fp8_dequantize",
-    "irrep_fp8_ste",
-    "EquivariantFP8Linear",
-    "apply_cell_strain",
-    "compute_forces_and_virial",
-    "decompose_stress_irreps",
-    "ConservativeVirialStress",
+    "Gate",
+    "EquivariantRMSNorm",
+    "EquivariantLayerNorm",
     "mask_to_kv_lengths",
     "triangle_attention",
     "triangle_multiplicative_update",
@@ -127,4 +130,12 @@ __all__ = [
     "operations",
     "onnx_custom_translation_table",
     "register_tensorrt_plugins",
+    "irrep_fp8_quantize",
+    "irrep_fp8_dequantize",
+    "irrep_fp8_ste",
+    "EquivariantFP8Linear",
+    "apply_cell_strain",
+    "compute_forces_and_virial",
+    "decompose_stress_irreps",
+    "ConservativeVirialStress",
 ]
