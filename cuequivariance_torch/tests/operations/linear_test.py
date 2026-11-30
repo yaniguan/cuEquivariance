@@ -613,9 +613,17 @@ def test_linear_indexed_auto_sort_indices(
         diff_idx = (x_idx, w_idx)
         diff_ref = (x_ref, w_ref)
 
-    # With auto_sort_indices=False, unsorted indices fail as before
-    with pytest.raises(AssertionError, match="non-sorted indices"):
-        lin_idx_no_sort(x_idx, weight=w_idx, weight_indices=idx)
+    if use_real_cuda:
+        # With auto_sort_indices=False, unsorted indices fail on the CUDA kernel
+        with pytest.raises(AssertionError, match="non-sorted indices"):
+            lin_idx_no_sort(x_idx, weight=w_idx, weight_indices=idx)
+    else:
+        # On CPU, indexed_linear falls back to the naive path, which accepts
+        # unsorted indices
+        with pytest.warns(UserWarning, match="not supported on CPU"):
+            y_no_sort = lin_idx_no_sort(x_idx, weight=w_idx, weight_indices=idx)
+        y_ref0 = lin_ref(x_ref, weight=w_ref, weight_indices=idx)
+        torch.testing.assert_close(y_no_sort, y_ref0, atol=1e-12, rtol=1e-12)
 
     # With auto_sort_indices=True (default), unsorted indices succeed without mutating idx
     y_idx = lin_idx(x_idx, weight=w_idx, weight_indices=idx)
