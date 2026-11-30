@@ -68,6 +68,26 @@ from .operations.virial import (
     compute_forces_and_virial,
     decompose_stress_irreps,
 )
+from .graph_locality import (
+    GraphLocalityPermutation,
+    estimate_edge_bandwidth_metrics,
+    morton_code_3d,
+    reorder_graph_for_locality,
+    restore_edge_order,
+    restore_node_order,
+)
+from .profiling import (
+    BenchmarkRooflineResult,
+    GPUSpec,
+    GPU_SPECS,
+    RooflineReport,
+    analyze_roofline,
+    benchmark_roofline,
+)
+from cuequivariance_torch import (
+    graph_locality,
+    profiling,
+)
 
 
 def onnx_custom_translation_table():
@@ -138,4 +158,18 @@ __all__ = [
     "compute_forces_and_virial",
     "decompose_stress_irreps",
     "ConservativeVirialStress",
+    "profiling",
+    "graph_locality",
+    "GPUSpec",
+    "GPU_SPECS",
+    "RooflineReport",
+    "BenchmarkRooflineResult",
+    "analyze_roofline",
+    "benchmark_roofline",
+    "GraphLocalityPermutation",
+    "morton_code_3d",
+    "reorder_graph_for_locality",
+    "restore_node_order",
+    "restore_edge_order",
+    "estimate_edge_bandwidth_metrics",
 ]
