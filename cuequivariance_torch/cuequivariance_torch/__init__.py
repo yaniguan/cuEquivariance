@@ -88,6 +88,14 @@ from cuequivariance_torch import (
     graph_locality,
     profiling,
 )
+from .operations.electrostatics import (
+    COULOMB_KCAL_MOL_A_PER_E2,
+    ChargeEquilibrationElectrostatics,
+    DEBYE_IN_E_ANGSTROM,
+    compute_conservative_edge_forces_and_virial,
+    constrain_total_charge,
+    damped_coulomb_pair_energy,
+)
 
 
 def onnx_custom_translation_table():
@@ -172,4 +180,10 @@ __all__ = [
     "restore_node_order",
     "restore_edge_order",
     "estimate_edge_bandwidth_metrics",
+    "COULOMB_KCAL_MOL_A_PER_E2",
+    "DEBYE_IN_E_ANGSTROM",
+    "constrain_total_charge",
+    "damped_coulomb_pair_energy",
+    "compute_conservative_edge_forces_and_virial",
+    "ChargeEquilibrationElectrostatics",
 ]
