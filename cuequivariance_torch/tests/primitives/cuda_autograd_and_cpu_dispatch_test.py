@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Regression tests for real-CUDA hardware bugs found on real CUDA GPUs:
+"""Regression tests for CUDA bugs found on real GPUs:
 1. Uninitialized GPU memory (`torch.empty`) returned by `cuequivariance::uniform_1d`'s
    backward for input operands with zero higher-order operations (e.g. d^2(Ax)/dx^2 on
    linear polynomials like Inversion or Cartesian<->Irreps).
