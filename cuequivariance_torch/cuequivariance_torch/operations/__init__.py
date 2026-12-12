@@ -43,6 +43,14 @@ from .cartesian_tensor import (
     CartesianToIrreps,
     IrrepsToCartesian,
 )
+from .electrostatics import (
+    COULOMB_KCAL_MOL_A_PER_E2,
+    ChargeEquilibrationElectrostatics,
+    DEBYE_IN_E_ANGSTROM,
+    compute_conservative_edge_forces_and_virial,
+    constrain_total_charge,
+    damped_coulomb_pair_energy,
+)
 
 __all__ = [
     "Gate",
@@ -68,4 +76,10 @@ __all__ = [
     "ConservativeVirialStress",
     "CartesianToIrreps",
     "IrrepsToCartesian",
+    "COULOMB_KCAL_MOL_A_PER_E2",
+    "DEBYE_IN_E_ANGSTROM",
+    "constrain_total_charge",
+    "damped_coulomb_pair_energy",
+    "compute_conservative_edge_forces_and_virial",
+    "ChargeEquilibrationElectrostatics",
 ]
