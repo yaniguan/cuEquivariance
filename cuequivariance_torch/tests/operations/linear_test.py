@@ -698,3 +698,19 @@ def test_linear_disjoint_and_empty_irreps(
     scripted = torch.jit.script(lin)
     torch.testing.assert_close(scripted(x.detach()), y.detach())
     copy.deepcopy(lin)
+
+
+@pytest.mark.parametrize("batch_shape", [(), (6,), (2, 3)])
+def test_linear_zero_paths_leading_batch(batch_shape: tuple):
+    irreps_in = cue.Irreps("O3", "4x0e")
+    irreps_out = cue.Irreps("O3", "2x1o")
+    lin = cuet.Linear(irreps_in, irreps_out, device=device, dtype=torch.float64)
+    assert lin.weight_numel == 0
+
+    x = torch.randn(*batch_shape, irreps_in.dim, device=device, dtype=torch.float64)
+    y = lin(x)
+    assert y.shape == (*batch_shape, irreps_out.dim)
+    assert torch.all(y == 0)
+
+    scripted = torch.jit.script(lin)
+    assert scripted(x).shape == y.shape

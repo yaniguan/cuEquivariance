@@ -52,26 +52,31 @@ class _ZeroLinear(torch.nn.Module):
             )
         if weight.ndim == 0 or weight.shape[-1] != 0:
             raise ValueError(f"Input 0 has shape {weight.shape} but expected shape 0.")
-        w_batch = weight.shape[0]
-        if input_indices is not None:
-            if 0 in input_indices:
-                w_batch = input_indices[0].shape[0]
-        x_batch = x.shape[0]
-        if x_batch == 1 and w_batch != 1:
-            batch_size = w_batch
-        elif w_batch in (1, x_batch):
-            batch_size = x_batch
+        if x.ndim == 1 and weight.ndim == 1:
+            # Unbatched input with squeezed shared weights
+            out_shape: List[int] = [self.out_dim]
+        elif x.ndim <= 2:
+            w_batch = weight.shape[0]
+            if input_indices is not None:
+                if 0 in input_indices:
+                    w_batch = input_indices[0].shape[0]
+            x_batch = x.shape[0] if x.ndim == 2 else 1
+            if x_batch == 1 and w_batch != 1:
+                batch_size = w_batch
+            elif w_batch in (1, x_batch):
+                batch_size = x_batch
+            else:
+                raise ValueError(
+                    f"Input/output batch size mismatch ({w_batch}, {x_batch})."
+                )
+            out_shape = [batch_size, self.out_dim]
         else:
-            raise ValueError(
-                f"Input/output batch size mismatch ({w_batch}, {x_batch})."
-            )
+            # Arbitrary leading batch dimensions (*batch, dim)
+            out_shape = list(x.shape[:-1]) + [self.out_dim]
         zero = (x.narrow(-1, 0, 0).sum() * weight.narrow(-1, 0, 0).sum()).to(
             dtype=weight.dtype
         )
-        out = (
-            torch.zeros((batch_size, self.out_dim), dtype=weight.dtype, device=x.device)
-            + zero
-        )
+        out = torch.zeros(out_shape, dtype=weight.dtype, device=x.device) + zero
         return [out]
 
 
